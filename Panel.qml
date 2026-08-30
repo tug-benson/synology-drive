@@ -374,7 +374,7 @@ Panel {
             visible: syno.installed && syno.dataExists
             width: parent.width
             spacing: Style.spacing.labelGap
-            InfoPair { label: "Server"; value: syno.serverName !== "" ? syno.serverName + (syno.serverIp !== "" ? " · " + syno.serverIp : "") : "—" }
+            InfoPair { label: "Server"; value: (function(){ var n=String(syno.serverName||""), ip=String(syno.serverIp||""); if(n!=="" && ip!=="" ) return n===ip ? n : n+" · "+ip; if(n!=="") return n; if(ip!=="") return ip; return "—"; })() }
             InfoPair { label: "User"; value: syno.username !== "" ? syno.username : "—" }
             InfoPair { label: "Daemon"; value: syno.daemonRunning ? "Running #" + syno.daemonPid : "Stopped" }
             InfoPair { label: "Folders"; value: syno.sessions.length + " total · " + backupSessions.length + " backup · " + syncSessions.length + " sync" }
