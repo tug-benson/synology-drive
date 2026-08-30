@@ -125,10 +125,6 @@ rm -rf ~/.config/omarchy/plugins/io.github.tug-benson.synology-drive
 omarchy-shell shell rescanPlugins
 ```
 
-## Publish
-
-Validated via `omarchy plugin validate` and `qmllint -I $OMARCHY_PATH/shell`. To list on https://plugins.omarchy.org/publish.html, open the marketplace submit issue with this repo URL.
-
 ## License
 
 MIT — see `LICENSE`. Synology Drive itself is under Synology's license; this plugin only reads its local DBs.
