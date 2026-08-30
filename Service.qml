@@ -139,7 +139,12 @@ Item {
   }
 
   function openLog() {
-    Quickshell.execDetached(["uwsm-app", "--", "xdg-open", String(Quickshell.env("HOME") || "") + "/.SynologyDrive/log/daemon.log"])
+    var home = String(Quickshell.env("HOME") || "")
+    var logDir = home + "/.SynologyDrive/log"
+    var logFile = logDir + "/daemon.log"
+    // Default handler for text/plain is nvim.desktop (no Terminal=true) -> xdg-open on file is invisible.
+    // Open the log folder in the file manager (always visible), fallback to file.
+    Quickshell.execDetached(["bash", "-c", "uwsm-app -- xdg-open '" + logDir + "' 2>/dev/null || xdg-open '" + logDir + "' 2>/dev/null || uwsm-app -- xdg-open '" + logFile + "' 2>/dev/null &"])
   }
 
   Timer {
