@@ -40,6 +40,12 @@ Panel {
   readonly property var backupSessions: Model.filterSessions(syno.sessions, "backup")
   readonly property var syncSessions: Model.filterSessions(syno.sessions, "sync")
 
+  // collapsible sections (default expanded, user toggles via header)
+  property bool backupExpanded: true
+  property bool syncExpanded: true
+  property bool unsyncedExpanded: true
+  property bool historyExpanded: true
+
   function ensureCursor() {
     if (syno.sessions.length === 0 && syno.history.length === 0) {
       focusSection = "actions"
@@ -47,11 +53,14 @@ Panel {
       fileIndex = 0
       return
     }
-    var hasBackup = backupSessions.length > 0
-    var hasSync = syncSessions.length > 0
-    if ((focusSection === "backup" && !hasBackup) || (focusSection === "sync" && !hasSync) || (focusSection === "sessions" && syno.sessions.length === 0))
+    var hasBackup = backupSessions.length > 0 && root.backupExpanded
+    var hasSync = syncSessions.length > 0 && root.syncExpanded
+    var hasUnsynced = syno.fstat.unsyncedCount > 0 && root.unsyncedExpanded
+    var hasHistory = syno.history.length > 0 && root.historyExpanded
+    if ((focusSection === "backup" && !hasBackup) || (focusSection === "sync" && !hasSync) || (focusSection === "unsynced" && !hasUnsynced) || (focusSection === "history" && !hasHistory) || (focusSection === "sessions" && syno.sessions.length === 0))
       focusSection = "actions"
-    if (focusSection === "history" && syno.history.length === 0) focusSection = hasBackup ? "backup" : (hasSync ? "sync" : "actions")
+    if (focusSection === "history" && !hasHistory) focusSection = hasBackup ? "backup" : (hasSync ? "sync" : (hasUnsynced ? "unsynced" : "actions"))
+    if (focusSection === "unsynced" && !hasUnsynced) focusSection = hasBackup ? "backup" : (hasSync ? "sync" : (hasHistory ? "history" : "actions"))
     // legacy "sessions" maps to first available list
     if (focusSection === "sessions") focusSection = hasBackup ? "backup" : (hasSync ? "sync" : "actions")
     var maxIdx = 0
@@ -68,10 +77,10 @@ Panel {
     ensureCursor()
     if (dy === 0) return
     var visible = ["actions"]
-    if (backupSessions.length > 0) visible.push("backup")
-    if (syncSessions.length > 0) visible.push("sync")
-    if (syno.fstat.unsyncedCount > 0) visible.push("unsynced")
-    if (syno.history.length > 0) visible.push("history")
+    if (backupSessions.length > 0 && root.backupExpanded) visible.push("backup")
+    if (syncSessions.length > 0 && root.syncExpanded) visible.push("sync")
+    if (syno.fstat.unsyncedCount > 0 && root.unsyncedExpanded) visible.push("unsynced")
+    if (syno.history.length > 0 && root.historyExpanded) visible.push("history")
     var idx = visible.indexOf(focusSection)
     if (idx === -1) idx = 0
     if (dy > 0) {
@@ -385,14 +394,28 @@ Panel {
 
           PanelSeparator { visible: syno.installed && syno.dataExists; foreground: root.foreground }
 
-          // Backup tasks (session_type == 2)
+          // Backup tasks (session_type == 2) — collapsible
           Column {
             visible: backupSessions.length > 0
             width: parent.width
             spacing: Style.space(10)
-            PanelSectionHeader { text: "BACKUP TASKS (" + backupSessions.length + ")"; foreground: root.foreground; fontFamily: root.fontFamily }
+            Item {
+              width: parent.width
+              implicitHeight: backupHeaderRow.implicitHeight
+              RowLayout {
+                id: backupHeaderRow
+                anchors.left: parent.left
+                anchors.right: parent.right
+                spacing: Style.space(6)
+                Text { text: root.backupExpanded ? "󰅀" : "󰅂"; color: root.dim; font.family: root.fontFamily; font.pixelSize: Style.font.caption; Layout.alignment: Qt.AlignVCenter }
+                PanelSectionHeader { text: "BACKUP TASKS (" + backupSessions.length + ")"; foreground: root.foreground; fontFamily: root.fontFamily; Layout.fillWidth: true }
+                Text { text: "󰁯"; color: root.dim; font.family: root.fontFamily; font.pixelSize: Style.font.caption; Layout.alignment: Qt.AlignVCenter }
+              }
+              MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.backupExpanded = !root.backupExpanded }
+            }
             Column {
               id: backupColumn
+              visible: root.backupExpanded
               width: parent.width
               spacing: Style.space(6)
               Repeater {
@@ -409,14 +432,30 @@ Panel {
             }
           }
 
-          // Sync tasks (session_type != 2)
+          PanelSeparator { visible: backupSessions.length > 0 && syncSessions.length > 0; foreground: root.foreground }
+
+          // Sync tasks (session_type != 2) — collapsible
           Column {
             visible: syncSessions.length > 0
             width: parent.width
             spacing: Style.space(10)
-            PanelSectionHeader { text: "SYNC TASKS (" + syncSessions.length + ")"; foreground: root.foreground; fontFamily: root.fontFamily }
+            Item {
+              width: parent.width
+              implicitHeight: syncHeaderRow.implicitHeight
+              RowLayout {
+                id: syncHeaderRow
+                anchors.left: parent.left
+                anchors.right: parent.right
+                spacing: Style.space(6)
+                Text { text: root.syncExpanded ? "󰅀" : "󰅂"; color: root.dim; font.family: root.fontFamily; font.pixelSize: Style.font.caption; Layout.alignment: Qt.AlignVCenter }
+                PanelSectionHeader { text: "SYNC TASKS (" + syncSessions.length + ")"; foreground: root.foreground; fontFamily: root.fontFamily; Layout.fillWidth: true }
+                Text { text: "󰓅"; color: Color.accent; font.family: root.fontFamily; font.pixelSize: Style.font.caption; Layout.alignment: Qt.AlignVCenter }
+              }
+              MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.syncExpanded = !root.syncExpanded }
+            }
             Column {
               id: syncColumn
+              visible: root.syncExpanded
               width: parent.width
               spacing: Style.space(6)
               Repeater {
@@ -436,53 +475,87 @@ Panel {
           // Legacy single column kept for keyboard compat (hidden, not rendered when split)
           Column { id: sessionColumn; visible: false; width: parent.width }
 
-          // Unsynced
+          // Unsynced — collapsible, with separator
+          PanelSeparator { visible: syno.fstat.unsyncedCount > 0; foreground: root.foreground }
           Column {
             visible: syno.fstat.unsyncedCount > 0
             width: parent.width
             spacing: Style.space(10)
-            PanelSectionHeader { text: "UNSYNCED FILES"; foreground: root.foreground; fontFamily: root.fontFamily }
-            Text {
-              visible: syno.fstat.unsyncedFiles.length === 0
+            Item {
               width: parent.width
-              text: syno.fstat.unsyncedCount + " file(s) need attention — see logs for details."
-              color: root.urgent
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.caption
-              wrapMode: Text.WordWrap
+              implicitHeight: unsyncedHeaderRow.implicitHeight
+              RowLayout {
+                id: unsyncedHeaderRow
+                anchors.left: parent.left
+                anchors.right: parent.right
+                spacing: Style.space(6)
+                Text { text: root.unsyncedExpanded ? "󰅀" : "󰅂"; color: root.dim; font.family: root.fontFamily; font.pixelSize: Style.font.caption; Layout.alignment: Qt.AlignVCenter }
+                PanelSectionHeader { text: "UNSYNCED FILES (" + syno.fstat.unsyncedCount + ")"; foreground: root.foreground; fontFamily: root.fontFamily; Layout.fillWidth: true }
+                Text { text: "󰋗"; color: root.urgent; font.family: root.fontFamily; font.pixelSize: Style.font.caption; Layout.alignment: Qt.AlignVCenter }
+              }
+              MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.unsyncedExpanded = !root.unsyncedExpanded }
             }
             Column {
-              visible: syno.fstat.unsyncedFiles.length > 0
+              visible: root.unsyncedExpanded
               width: parent.width
-              spacing: Style.space(4)
-              Repeater {
-                model: syno.fstat.unsyncedFiles
-                UnsyncedRow {
-                  required property var modelData
-                  required property int index
-                  width: parent.width
-                  file: modelData
+              spacing: Style.space(10)
+              Text {
+                visible: syno.fstat.unsyncedFiles.length === 0
+                width: parent.width
+                text: syno.fstat.unsyncedCount + " file(s) need attention — see logs for details."
+                color: root.urgent
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.caption
+                wrapMode: Text.WordWrap
+              }
+              Column {
+                visible: syno.fstat.unsyncedFiles.length > 0
+                width: parent.width
+                spacing: Style.space(4)
+                Repeater {
+                  model: syno.fstat.unsyncedFiles
+                  UnsyncedRow {
+                    required property var modelData
+                    required property int index
+                    width: parent.width
+                    file: modelData
+                  }
                 }
               }
-            }
-            Text {
-              visible: syno.fstat.unsyncedCount > syno.fstat.unsyncedFiles.length
-              width: parent.width
-              text: "… and " + (syno.fstat.unsyncedCount - syno.fstat.unsyncedFiles.length) + " more"
-              color: root.dim
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.caption
+              Text {
+                visible: syno.fstat.unsyncedCount > syno.fstat.unsyncedFiles.length
+                width: parent.width
+                text: "… and " + (syno.fstat.unsyncedCount - syno.fstat.unsyncedFiles.length) + " more"
+                color: root.dim
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.caption
+              }
             }
           }
 
-          // Recent
+          // Recent — collapsible, with separator
+          PanelSeparator { visible: syno.history.length > 0; foreground: root.foreground }
           Column {
             visible: syno.history.length > 0
             width: parent.width
             spacing: Style.space(10)
-            PanelSectionHeader { text: "RECENT ACTIVITY"; foreground: root.foreground; fontFamily: root.fontFamily }
+            Item {
+              width: parent.width
+              implicitHeight: historyHeaderRow.implicitHeight
+              RowLayout {
+                id: historyHeaderRow
+                anchors.left: parent.left
+                anchors.right: parent.right
+                spacing: Style.space(6)
+                Text { text: root.historyExpanded ? "󰅀" : "󰅂"; color: root.dim; font.family: root.fontFamily; font.pixelSize: Style.font.caption; Layout.alignment: Qt.AlignVCenter }
+                PanelSectionHeader { text: "RECENT ACTIVITY (" + syno.history.length + ")"; foreground: root.foreground; fontFamily: root.fontFamily; Layout.fillWidth: true }
+                Text { text: "󰃭"; color: root.dim; font.family: root.fontFamily; font.pixelSize: Style.font.caption; Layout.alignment: Qt.AlignVCenter }
+              }
+              MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.historyExpanded = !root.historyExpanded }
+            }
             Column {
               id: historyColumn
+              visible: root.historyExpanded
               width: parent.width
               spacing: Style.space(6)
               Repeater {
