@@ -135,6 +135,37 @@ function unsyncedReason(syncStatus) {
   return "Status " + s
 }
 
+function sessionKind(session) {
+  if (!session) return "sync"
+  // sessionType 2 = backup, 1 = sync (observed); syncDirection 0=bidir, 1=upload
+  var t = Number(session.sessionType)
+  if (t === 2) return "backup"
+  if (t === 1) return "sync"
+  // fallback on syncDirection
+  var d = Number(session.syncDirection)
+  if (d === 1) return "backup"
+  return "sync"
+}
+
+function sessionKindLabel(kind) {
+  return kind === "backup" ? "Backup" : "Sync"
+}
+
+function filterSessions(sessions, kind) {
+  var arr = Array.isArray(sessions) ? sessions : []
+  var out = []
+  for (var i = 0; i < arr.length; i++) if (sessionKind(arr[i]) === kind) out.push(arr[i])
+  return out
+}
+
+function sessionDirectionLabel(session) {
+  var d = Number(session ? session.syncDirection : -1)
+  if (d === 0) return "Bidirectional"
+  if (d === 1) return "Upload"
+  if (d === 2) return "Download"
+  return "Dir " + d
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     parseStatus: parseStatus,
@@ -145,6 +176,10 @@ if (typeof module !== "undefined") {
     sessionStatusText: sessionStatusText,
     historyActionText: historyActionText,
     historyMeta: historyMeta,
-    unsyncedReason: unsyncedReason
+    unsyncedReason: unsyncedReason,
+    sessionKind: sessionKind,
+    sessionKindLabel: sessionKindLabel,
+    filterSessions: filterSessions,
+    sessionDirectionLabel: sessionDirectionLabel
   }
 }

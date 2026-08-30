@@ -16,7 +16,7 @@ A bar-widget + panel for the Omarchy Quattro shell that replaces the broken Qt-t
 - **Hero** — host (`YOUR_NAS` example), user, and status phrase cycling while syncing
 - **Stats** — server, user, daemon PID, folder count, unsynced count
 - **Actions** — Refresh (R), Open App (O), Logs (L), Restart/Stop via `synology-drive` wrapper
-- **Sync folders** — session-aware (`session_table` from `~/.SynologyDrive/data/db/sys.sqlite`), click to `xdg-open` the local folder
+- **Sync & Backup folders** — session-aware (`session_table` from `~/.SynologyDrive/data/db/sys.sqlite`), separated into **Backup Tasks** (`session_type=2`, upload) and **Sync Tasks** (`session_type=1`, bidirectional), click to `xdg-open` the local folder. Direction badge per row (`Upload` / `Bidirectional`).
 - **Unsynced files** — from `file-status.sqlite` (`syncStatus != 0`, e.g. locked `~/.config/some-app/run/lockfile.txt`) with reason
 - **Recent activity** — from `history.sqlite` ordered by `update_time` with relative times
 

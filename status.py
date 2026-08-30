@@ -50,7 +50,7 @@ def read_connection():
 
 def read_sessions():
     db = DB_DIR / "sys.sqlite"
-    rows, err = safe_query(db, "SELECT id, conn_id, share_name, remote_path, sync_folder, status, error, is_daemon_enable, is_encryption, sync_direction FROM session_table ORDER BY id")
+    rows, err = safe_query(db, "SELECT id, conn_id, share_name, remote_path, sync_folder, status, error, is_daemon_enable, is_encryption, sync_direction, session_type, custom_session_name FROM session_table ORDER BY id")
     if err:
         return [], err
     if rows is None:
@@ -58,7 +58,8 @@ def read_sessions():
     result = []
     for r in rows:
         d = dict(r)
-        # normalize
+        # session_type: 1 = sync, 2 = backup (observed); fallback to sync
+        st = int(d.get("session_type", 0) or 0)
         result.append({
             "id": d.get("id", 0),
             "connId": d.get("conn_id", 0),
@@ -70,6 +71,9 @@ def read_sessions():
             "isDaemonEnable": int(d.get("is_daemon_enable", 0) or 0),
             "isEncryption": int(d.get("is_encryption", 0) or 0),
             "syncDirection": int(d.get("sync_direction", 0) or 0),
+            "sessionType": st,
+            "sessionKind": "backup" if st == 2 else "sync",
+            "customSessionName": str(d.get("custom_session_name", "") or ""),
         })
     return result, None
 

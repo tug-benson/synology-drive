@@ -37,6 +37,8 @@ Panel {
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
   readonly property color barIconColor: syno.daemonRunning && syno.linked ? (syno.syncing ? Color.accent : barForeground) : Qt.darker(barForeground, 1.6)
   readonly property color iconColor: syno.daemonRunning && syno.linked ? (syno.syncing ? foreground : foreground) : dim
+  readonly property var backupSessions: Model.filterSessions(syno.sessions, "backup")
+  readonly property var syncSessions: Model.filterSessions(syno.sessions, "sync")
 
   function ensureCursor() {
     if (syno.sessions.length === 0 && syno.history.length === 0) {
@@ -45,9 +47,17 @@ Panel {
       fileIndex = 0
       return
     }
-    if (focusSection === "sessions" && syno.sessions.length === 0) focusSection = "actions"
-    if (focusSection === "history" && syno.history.length === 0) focusSection = syno.sessions.length > 0 ? "sessions" : "actions"
-    if (sessionIndex >= syno.sessions.length) sessionIndex = Math.max(0, syno.sessions.length - 1)
+    var hasBackup = backupSessions.length > 0
+    var hasSync = syncSessions.length > 0
+    if ((focusSection === "backup" && !hasBackup) || (focusSection === "sync" && !hasSync) || (focusSection === "sessions" && syno.sessions.length === 0))
+      focusSection = "actions"
+    if (focusSection === "history" && syno.history.length === 0) focusSection = hasBackup ? "backup" : (hasSync ? "sync" : "actions")
+    // legacy "sessions" maps to first available list
+    if (focusSection === "sessions") focusSection = hasBackup ? "backup" : (hasSync ? "sync" : "actions")
+    var maxIdx = 0
+    if (focusSection === "backup") maxIdx = backupSessions.length - 1
+    else if (focusSection === "sync") maxIdx = syncSessions.length - 1
+    if (sessionIndex > maxIdx) sessionIndex = Math.max(0, maxIdx)
     if (fileIndex >= syno.history.length) fileIndex = Math.max(0, syno.history.length - 1)
     if (sessionIndex < 0) sessionIndex = 0
     if (fileIndex < 0) fileIndex = 0
@@ -57,40 +67,41 @@ Panel {
     cursorActive = true
     ensureCursor()
     if (dy === 0) return
-    var order = ["actions", "sessions", "unsynced", "history"]
-    // filter sections that exist
     var visible = ["actions"]
-    if (syno.sessions.length > 0) visible.push("sessions")
+    if (backupSessions.length > 0) visible.push("backup")
+    if (syncSessions.length > 0) visible.push("sync")
     if (syno.fstat.unsyncedCount > 0) visible.push("unsynced")
     if (syno.history.length > 0) visible.push("history")
     var idx = visible.indexOf(focusSection)
     if (idx === -1) idx = 0
     if (dy > 0) {
-      if (focusSection === "sessions") {
-        if (sessionIndex < syno.sessions.length - 1) { sessionIndex++; scrollCursorIntoView(); return }
-        // go to next section
+      if (focusSection === "backup") {
+        if (sessionIndex < backupSessions.length - 1) { sessionIndex++; scrollCursorIntoView(); return }
+      } else if (focusSection === "sync") {
+        if (sessionIndex < syncSessions.length - 1) { sessionIndex++; scrollCursorIntoView(); return }
       } else if (focusSection === "history") {
         if (fileIndex < syno.history.length - 1) { fileIndex++; scrollCursorIntoView(); return }
         return
       } else if (focusSection === "unsynced") {
-        // unsynced has no cursor index, just go next
+        // no index
       }
       if (idx < visible.length - 1) {
         focusSection = visible[idx + 1]
-        if (focusSection === "sessions") sessionIndex = 0
+        if (focusSection === "backup" || focusSection === "sync") sessionIndex = 0
         if (focusSection === "history") fileIndex = 0
         scrollCursorIntoView()
       }
     } else {
-      if (focusSection === "sessions") {
+      if (focusSection === "backup" || focusSection === "sync") {
         if (sessionIndex > 0) { sessionIndex--; scrollCursorIntoView(); return }
       } else if (focusSection === "history") {
         if (fileIndex > 0) { fileIndex--; scrollCursorIntoView(); return }
       }
       if (idx > 0) {
         focusSection = visible[idx - 1]
-        if (focusSection === "sessions") sessionIndex = syno.sessions.length - 1
-        if (focusSection === "history") fileIndex = syno.history.length - 1
+        if (focusSection === "backup") sessionIndex = backupSessions.length - 1
+        else if (focusSection === "sync") sessionIndex = syncSessions.length - 1
+        else if (focusSection === "history") fileIndex = syno.history.length - 1
         scrollCursorIntoView()
       }
     }
@@ -99,23 +110,40 @@ Panel {
   function activateCursor() {
     ensureCursor()
     if (focusSection === "actions") {
-      // default action is open app
       syno.openApp()
-    } else if (focusSection === "sessions") {
-      var s = syno.sessions[Math.max(0, Math.min(sessionIndex, syno.sessions.length - 1))]
+    } else if (focusSection === "backup") {
+      var b = backupSessions[Math.max(0, Math.min(sessionIndex, backupSessions.length - 1))]
+      if (b) syno.openFolder(b.syncFolder)
+    } else if (focusSection === "sync") {
+      var s = syncSessions[Math.max(0, Math.min(sessionIndex, syncSessions.length - 1))]
       if (s) syno.openFolder(s.syncFolder)
+    } else if (focusSection === "sessions") {
+      var s2 = syno.sessions[Math.max(0, Math.min(sessionIndex, syno.sessions.length - 1))]
+      if (s2) syno.openFolder(s2.syncFolder)
     } else if (focusSection === "history") {
       var f = syno.history[Math.max(0, Math.min(fileIndex, syno.history.length - 1))]
       if (f) syno.openFile(f.path)
     } else if (focusSection === "unsynced") {
-      // open first unsynced file folder
       if (syno.fstat.unsyncedFiles.length > 0) syno.openFile(syno.fstat.unsyncedFiles[0].path)
     }
   }
 
   function setSessionCursor(i) {
     cursorActive = true
-    focusSection = "sessions"
+    // legacy call maps to backup if available
+    focusSection = backupSessions.length > 0 ? "backup" : "sync"
+    sessionIndex = i
+    scrollCursorIntoView()
+  }
+  function setBackupCursor(i) {
+    cursorActive = true
+    focusSection = "backup"
+    sessionIndex = i
+    scrollCursorIntoView()
+  }
+  function setSyncCursor(i) {
+    cursorActive = true
+    focusSection = "sync"
     sessionIndex = i
     scrollCursorIntoView()
   }
@@ -144,7 +172,11 @@ Panel {
   }
 
   function scrollCursorIntoView() {
-    if (focusSection === "sessions" && sessionColumn && sessionIndex >= 0 && sessionIndex < sessionColumn.children.length) {
+    if (focusSection === "backup" && backupColumn && sessionIndex >= 0 && sessionIndex < backupColumn.children.length) {
+      scrollItemIntoView(backupColumn.children[sessionIndex])
+    } else if (focusSection === "sync" && syncColumn && sessionIndex >= 0 && sessionIndex < syncColumn.children.length) {
+      scrollItemIntoView(syncColumn.children[sessionIndex])
+    } else if (focusSection === "sessions" && sessionColumn && sessionIndex >= 0 && sessionIndex < sessionColumn.children.length) {
       scrollItemIntoView(sessionColumn.children[sessionIndex])
     } else if (focusSection === "history" && historyColumn && fileIndex >= 0 && fileIndex < historyColumn.children.length) {
       scrollItemIntoView(historyColumn.children[fileIndex])
@@ -336,7 +368,7 @@ Panel {
             InfoPair { label: "Server"; value: syno.serverName !== "" ? syno.serverName + (syno.serverIp !== "" ? " · " + syno.serverIp : "") : "—" }
             InfoPair { label: "User"; value: syno.username !== "" ? syno.username : "—" }
             InfoPair { label: "Daemon"; value: syno.daemonRunning ? "Running #" + syno.daemonPid : "Stopped" }
-            InfoPair { label: "Folders"; value: syno.sessions.length + " syncing" }
+            InfoPair { label: "Folders"; value: syno.sessions.length + " total · " + backupSessions.length + " backup · " + syncSessions.length + " sync" }
             InfoPair { label: "Unsynced"; value: syno.unsyncedCount > 0 ? syno.unsyncedCount + " files" : "0 — up to date" }
           }
 
@@ -353,28 +385,56 @@ Panel {
 
           PanelSeparator { visible: syno.installed && syno.dataExists; foreground: root.foreground }
 
-          // Sessions
+          // Backup tasks (session_type == 2)
           Column {
-            visible: syno.sessions.length > 0
+            visible: backupSessions.length > 0
             width: parent.width
             spacing: Style.space(10)
-            PanelSectionHeader { text: "SYNC FOLDERS"; foreground: root.foreground; fontFamily: root.fontFamily }
+            PanelSectionHeader { text: "BACKUP TASKS (" + backupSessions.length + ")"; foreground: root.foreground; fontFamily: root.fontFamily }
             Column {
-              id: sessionColumn
+              id: backupColumn
               width: parent.width
               spacing: Style.space(6)
               Repeater {
-                model: syno.sessions
+                model: backupSessions
                 SessionRow {
                   required property var modelData
                   required property int index
-                  width: sessionColumn.width
+                  width: backupColumn.width
                   session: modelData
                   rowIndex: index
+                  isBackup: true
                 }
               }
             }
           }
+
+          // Sync tasks (session_type != 2)
+          Column {
+            visible: syncSessions.length > 0
+            width: parent.width
+            spacing: Style.space(10)
+            PanelSectionHeader { text: "SYNC TASKS (" + syncSessions.length + ")"; foreground: root.foreground; fontFamily: root.fontFamily }
+            Column {
+              id: syncColumn
+              width: parent.width
+              spacing: Style.space(6)
+              Repeater {
+                model: syncSessions
+                SessionRow {
+                  required property var modelData
+                  required property int index
+                  width: syncColumn.width
+                  session: modelData
+                  rowIndex: index
+                  isBackup: false
+                }
+              }
+            }
+          }
+
+          // Legacy single column kept for keyboard compat (hidden, not rendered when split)
+          Column { id: sessionColumn; visible: false; width: parent.width }
 
           // Unsynced
           Column {
@@ -471,14 +531,20 @@ Panel {
     id: sessRow
     property var session: null
     property int rowIndex: 0
-    hasCursor: root.cursorActive && root.focusSection === "sessions" && root.sessionIndex === rowIndex
+    property bool isBackup: true
+    readonly property bool isSync: !isBackup
+    hasCursor: root.cursorActive && (
+      (root.focusSection === "backup" && isBackup && root.sessionIndex === rowIndex) ||
+      (root.focusSection === "sync" && isSync && root.sessionIndex === rowIndex) ||
+      (root.focusSection === "sessions" && root.sessionIndex === rowIndex)
+    )
     foreground: root.foreground
     implicitHeight: sessContent.implicitHeight + Style.spacing.rowPaddingX
     MouseArea {
       anchors.fill: parent
       hoverEnabled: true
       cursorShape: Qt.PointingHandCursor
-      onEntered: root.setSessionCursor(sessRow.rowIndex)
+      onEntered: isBackup ? root.setBackupCursor(sessRow.rowIndex) : root.setSyncCursor(sessRow.rowIndex)
       onClicked: syno.openFolder(sessRow.session.syncFolder)
     }
     RowLayout {
@@ -515,6 +581,14 @@ Panel {
           font.pixelSize: Style.font.caption
           elide: Text.ElideMiddle
         }
+      }
+      Text {
+        visible: true
+        text: Model.sessionDirectionLabel(sessRow.session)
+        color: root.dim
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.caption
+        Layout.alignment: Qt.AlignVCenter
       }
       Text {
         visible: sessRow.session && sessRow.session.status === 1
