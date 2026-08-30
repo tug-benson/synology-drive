@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.tug-benson.synology-drive",
+  "name": "Synology Drive",
+  "version": "0.1.0",
+  "author": "tug-benson",
+  "license": "MIT",
+  "description": "Synology Drive sync status, folders, and recent files in the Omarchy bar — bypasses the broken Qt tray UI.",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Synology Drive",
+    "description": "Monitor Synology Drive daemon, connection and sync folders without the Qt tray.",
+    "category": "Files",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {
+      "refreshIntervalSec": 30
+    },
+    "schema": [
+      {
+        "key": "refreshIntervalSec",
+        "type": "integer",
+        "label": "Refresh interval (seconds)",
+        "min": 5,
+        "max": 3600,
+        "step": 5,
+        "defaultValue": 30
+      }
+    ]
+  }
+}
