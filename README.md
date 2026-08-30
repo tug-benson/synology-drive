@@ -16,9 +16,9 @@ A bar-widget + panel for the Omarchy Quattro shell that replaces the broken Qt-t
 - **Hero** — host (`YOUR_NAS` example), user, and status phrase cycling while syncing
 - **Stats** — server, user, daemon PID, folder count, unsynced count
 - **Actions** — Refresh (R), Open App (O), Logs (L), Restart/Stop via `synology-drive` wrapper
-- **Sync & Backup folders** — session-aware (`session_table` from `~/.SynologyDrive/data/db/sys.sqlite`), separated into **Backup Tasks** (`session_type=2`, upload) and **Sync Tasks** (`session_type=1`, bidirectional), click to `xdg-open` the local folder. Direction badge per row (`Upload` / `Bidirectional`).
-- **Unsynced files** — from `file-status.sqlite` (`syncStatus != 0`, e.g. locked `~/.config/some-app/run/lockfile.txt`) with reason
-- **Recent activity** — from `history.sqlite` ordered by `update_time` with relative times
+- **Sync & Backup folders** — session-aware (`session_table` from `~/.SynologyDrive/data/db/sys.sqlite`), separated into **Backup Tasks** (`session_type=2`, upload) and **Sync Tasks** (`session_type=1`, bidirectional), each with distinct header/icon and count, click to `xdg-open` the local folder. Direction badge per row (`Upload` / `Bidirectional`). Headers are collapsible (click to collapse/expand) with a separator between the two kinds.
+- **Unsynced files** — from `file-status.sqlite` (`syncStatus != 0`, e.g. locked `~/.config/some-app/run/lockfile.txt`) with reason, collapsible with separator and count.
+- **Recent activity** — from `history.sqlite` ordered by `update_time` with relative times, collapsible with separator and count.
 
 No network access, no daemon socket reverse-engineering for v1 — purely reads `~/ .SynologyDrive/data/db/*.sqlite` via `status.py` every 30s (configurable).
 
