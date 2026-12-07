@@ -1,10 +1,11 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 
 Item {
   id: root
   property real iconSize: Style.space(12)
-  property color color: Color.foreground
+  property color color: Commons.Color.foreground
   property real opacityValue: 1.0
   width: iconSize
   height: iconSize

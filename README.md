@@ -22,7 +22,7 @@ A bar-widget + panel for the Omarchy Quattro shell that replaces the broken Qt-t
 
 No network access, no daemon socket reverse-engineering for v1 — purely reads `~/ .SynologyDrive/data/db/*.sqlite` via `status.py` every 30s (configurable).
 
-## Requirements
+## Dependencies
 
 - Arch Linux + `synology-drive` from AUR (`yay -S synology-drive`) — [AUR](https://aur.archlinux.org/packages/synology-drive)
 - Source `.deb` is `https://global.synologydownload.com/download/Utility/SynologyDriveClient/4.2.0-20058/Ubuntu/Installer/synology-drive-client-20058.x86_64.deb`
@@ -116,7 +116,7 @@ Or right-click the tray chevron → Manage → move `cloud-drive-ui` to Hidden.
 - **Daemon stopped** — `synology-drive start` (wrapper sets `LD_LIBRARY_PATH=/opt/Synology/SynologyDrive/lib`) or re-enable autostart in Drive settings; check `~/.SynologyDrive/log/daemon.log`.
 - **Unsynced locked files** — e.g. `~/.config/some-app/run/lockfile.txt` with `syncStatus=2` (locked/permission) is expected for files held open by another process. Exclude it via Drive's selective sync if noisy.
 
-## Remove
+## Removal
 
 ```sh
 omarchy plugin remove io.github.tug-benson.synology-drive --yes

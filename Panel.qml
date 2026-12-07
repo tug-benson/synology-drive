@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
 
@@ -14,6 +15,11 @@ Panel {
   manageIpc: false
 
   property string omarchyPath: Quickshell.env("OMARCHY_PATH")
+  property string fixedEdge: "center"
+  property bool underFullscreen: false
+  readonly property bool acceptsUnderFullscreen: true
+  readonly property bool vertical: bar ? bar.vertical : false
+  readonly property int barSize: bar ? bar.barSize : Style.bar.sizeHorizontal
   property string focusSection: "actions"
   property int sessionIndex: 0
   property int fileIndex: 0
@@ -31,11 +37,11 @@ Panel {
     "Keeping copies"
   ]
   readonly property string heroPhraseText: activePhrases[phraseIndex % activePhrases.length]
-  readonly property color foreground: bar ? bar.foreground : Color.foreground
-  readonly property color urgent: bar ? bar.urgent : Color.urgent
+  readonly property color foreground: root.barForeground
+  readonly property color urgent: bar ? bar.urgent : Commons.Color.urgent
   readonly property color dim: Qt.darker(foreground, 1.55)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
-  readonly property color barIconColor: syno.daemonRunning && syno.linked ? (syno.syncing ? Color.accent : barForeground) : Qt.darker(barForeground, 1.6)
+  readonly property color barIconColor: syno.daemonRunning && syno.linked ? (syno.syncing ? Commons.Color.accent : root.barForeground) : Qt.darker(root.barForeground, 1.6)
   readonly property color iconColor: syno.daemonRunning && syno.linked ? (syno.syncing ? foreground : foreground) : dim
   readonly property var backupSessions: Model.filterSessions(syno.sessions, "backup")
   readonly property var syncSessions: Model.filterSessions(syno.sessions, "sync")
@@ -192,8 +198,8 @@ Panel {
     }
   }
 
-  implicitWidth: button.implicitWidth
-  implicitHeight: button.implicitHeight
+  implicitWidth: root.vertical ? Math.max(1, root.barSize) : button.implicitWidth
+  implicitHeight: root.vertical ? button.implicitHeight : Math.max(1, root.barSize)
 
   onOpenedChanged: if (opened) {
     cursorActive = false
@@ -216,14 +222,14 @@ Panel {
 
   IpcHandler {
     target: root.ipcTarget
-    function open(): void { root.open() }
-    function close(): void { root.close() }
-    function show(): void { root.open() }
-    function hide(): void { root.close() }
-    function toggle(): void { root.toggle() }
-    function refresh(): string { syno.refresh(); return "ok" }
-    function openApp(): string { syno.openApp(); return "ok" }
-    function status(): string { return syno.statusText }
+    function open() { root.open() }
+    function close() { root.close() }
+    function show() { root.open() }
+    function hide() { root.close() }
+    function toggle() { root.toggle() }
+    function refresh() { syno.refresh(); return "ok" }
+    function openApp() { syno.openApp(); return "ok" }
+    function status() { return syno.statusText }
   }
 
   BarIconButton {
@@ -449,7 +455,7 @@ Panel {
                 spacing: Style.space(6)
                 Text { text: root.syncExpanded ? "󰅀" : "󰅂"; color: root.dim; font.family: root.fontFamily; font.pixelSize: Style.font.caption; Layout.alignment: Qt.AlignVCenter }
                 PanelSectionHeader { text: "SYNC TASKS (" + syncSessions.length + ")"; foreground: root.foreground; fontFamily: root.fontFamily; Layout.fillWidth: true }
-                Text { text: "󰓅"; color: Color.accent; font.family: root.fontFamily; font.pixelSize: Style.font.caption; Layout.alignment: Qt.AlignVCenter }
+                Text { text: "󰓅"; color: Commons.Color.accent; font.family: root.fontFamily; font.pixelSize: Style.font.caption; Layout.alignment: Qt.AlignVCenter }
               }
               MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.syncExpanded = !root.syncExpanded }
             }
@@ -589,7 +595,7 @@ Panel {
   Timer {
     id: phraseTimer
     interval: 2800
-    running: root.opened && syno.syncing
+    running: root.opened && syno.syncing && !root.underFullscreen
     repeat: true
     onTriggered: phraseSwap.restart()
   }
@@ -666,7 +672,7 @@ Panel {
       Text {
         visible: sessRow.session && sessRow.session.status === 1
         text: "●"
-        color: Color.accent
+        color: Commons.Color.accent
         font.pixelSize: Style.font.caption
         Layout.alignment: Qt.AlignVCenter
       }
